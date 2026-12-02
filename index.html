@@ -117,6 +117,7 @@ button:focus-visible,a.btn:focus-visible{outline:3px solid rgba(29,78,216,.35);o
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:flex;align-items:center;gap:8px;margin:0;font-weight:500;border:1px solid #c3cfe6;border-radius:8px;padding:10px 14px;cursor:pointer;background:#fff}
 .chip:has(input:checked){background:#e8efff;border-color:var(--blue);color:var(--blue-d)}.chip:has(input:disabled){opacity:.4;cursor:not-allowed}
+.closed{background:#fff4e5;border:1px solid #f0c27a;border-left:5px solid #d97706;color:#7a4a00;border-radius:8px;padding:14px 18px;margin-bottom:16px}
 .msg{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:60;width:min(92vw,520px);background:var(--err);color:#fff;border-radius:10px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}.msg.ok{background:var(--ok)}
 small,.hint{color:var(--mute)}
 ul.hint{background:#f4f6fb;border-left:3px solid var(--gold);border-radius:6px;padding:12px 14px 12px 32px;margin:10px 0 4px}
@@ -139,6 +140,7 @@ details.uni textarea{font-size:13px;color:var(--mute);resize:vertical}
 <nav class="nav"><div class="wrap"><div class="brand"><div class="logo">D</div><div><b>DATX</b><small>UB2B Software</small></div></div><div class="links"><span>Placement Brochure Portal</span><a href="#help">Help</a></div></div></nav>
 <header class="hero"><div class="wrap"><h1>Placement Brochure Data Collection</h1><p>Verify your email, add your photo and details once, then check and download your brochure card as a PDF.</p></div></header>
 <main>
+<div id="closedBox" class="closed" role="status" hidden><b>Data collection is closed.</b> New submissions and edits are disabled. If you already submitted, verify your email below to view and download your brochure card.</div>
 <ol id="steps"><li class="on"><b>1</b><span>Verify email</span></li><li><b>2</b><span>Photo</span></li><li><b>3</b><span>Details</span></li><li><b>4</b><span>Download</span></li></ol>
 <div id="msg" class="msg" hidden></div>
 
@@ -256,6 +258,7 @@ $('bOtp').onclick = run($('bOtp'), async () => {
 $('bVerify').onclick = run($('bVerify'), async () => {
   const r = await api('verifyOtp', { email: $('em').value, otp: $('otp').value });
   tok = r.token; email = r.email; $('email2').value = email;
+  setClosed(r.open === false);
   if (r.record) { rec = r.record; photo = rec.photo; changed = false; fill(rec); await preview(); go(4); } else go(2);
 });
 
@@ -329,6 +332,8 @@ $('bPdf').onclick = run($('bPdf'), async () => {
   makePdf([cv], 'DATX_' + rec.name.replace(/ /g, '_'));
 });
 $('bEdit').onclick = () => { $('bBack').click(); };
+function setClosed(c) { $('closedBox').hidden = !c; $('bEdit').hidden = c; }
+api('status').then(s => setClosed(s.open === false)).catch(() => {});   // show banner on load if admin switched collection off
 </script>
 </body>
 </html>
