@@ -5,16 +5,23 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DATX · Placement Brochure Data Collection</title>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
-<script src="https://js.puter.com/v2/"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 // DATX by UB2B Software — shared helpers (used by index.html and admin.html)
-const API = 'https://script.google.com/macros/s/AKfycbyv-2eYy2HRaf3OnNVdIBOXvtDwgq2wDJHnocdJablXCpPWwJQ-8-f1CI8E7v3oegHx-w/exec';   // <-- the only place to paste the URL
+const API = 'https://script.google.com/macros/s/AKfycbwyTQUHIZfBwvM4C7zVVECs9LRB5nAeRgfOZgjxSkGrjVwipLt1sB7PQEm9F-7jhHBEwA/exec';   // <-- the only place to paste the URL
 const MAJORS = ['I.T.', 'Finance', 'Marketing', 'H.R.'];
 
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+  this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+  this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+};
 async function api(action, data = {}) {
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ action, ...data }) }); // text/plain => no CORS preflight
-  const j = await r.json();
+  if (API.startsWith('PASTE')) throw new Error('Set the Apps Script web app URL in the API line of this file.');
+  let j;
+  try {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ action, ...data }) }); // text/plain => no CORS preflight
+    j = await r.json();
+  } catch (e) { throw new Error('Cannot reach the server. Check your internet and that the Apps Script is deployed with access "Anyone".'); }
   if (!j.ok) throw new Error(j.error);
   return j.data;
 }
@@ -60,7 +67,7 @@ async function renderCard(major, students, { scale = 2.5 } = {}) {
     c.fillStyle = '#fff';
     [['Name', s.name], ['Previous Qualification', s.qual], ['Summer Internship', s.company],
      ['Experience', s.exp], ['Email', s.email], ['Phone', '+91 ' + s.phone]].forEach(([k, v], j) => {
-      const ty = y + 36 + j * 34;
+      const ty = y + 40 + j * 31;
       c.font = `bold 27px ${SERIF}`; c.fillText(k, tx, ty);
       fit(c, ': ' + v, tx + 300, ty, tbw - 300, 28);
     });
@@ -75,54 +82,62 @@ function makePdf(cvs, name) {
 
 </script>
 <style>
-:root{--navy:#0b1f4d;--blue:#1d4ed8;--blue-d:#1e3a8a;--gold:#e0a82e;--ink:#0f172a;--mute:#5b6b86;--line:#dbe3f0;--bg:#f3f6fb;--ok:#0d7a45;--err:#b4232c}
-*{box-sizing:border-box}
-body{margin:0;font:15px/1.55 'Public Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg)}
-header{background:linear-gradient(135deg,#0b1f4d,#1e3a8a);color:#fff;border-bottom:4px solid var(--gold)}
-.brand{display:inline-flex;align-items:center;gap:12px;text-align:left}
-.logo{width:44px;height:44px;border-radius:10px;background:var(--gold);color:var(--navy);font:700 24px 'Libre Baskerville',Georgia,serif;display:grid;place-items:center;flex:none}
-.brand h1{margin:0;font:700 26px/1.1 'Libre Baskerville',Georgia,serif;letter-spacing:.06em}
-.brand p{margin:2px 0 0;color:#c7d4f2;font-size:13px}
-h2{margin:0 0 6px;font:700 21px 'Libre Baskerville',Georgia,serif;color:var(--navy)}
-input,select,textarea{padding:10px 12px;border:1px solid #c3cfe6;border-radius:8px;font:inherit;background:#fff;color:var(--ink);max-width:100%;transition:border-color .15s,box-shadow .15s}
-input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.18)}
-button:focus-visible{outline:3px solid rgba(29,78,216,.35);outline-offset:2px}
-button{font:600 14px 'Public Sans',sans-serif;border:1px solid var(--blue);border-radius:8px;padding:10px 18px;background:var(--blue);color:#fff;cursor:pointer;margin:6px 8px 0 0;transition:background .15s}
-button:hover:not(:disabled){background:var(--blue-d)}
-button.alt{background:#fff;color:var(--blue)}button.alt:hover:not(:disabled){background:#eaf0ff}
-button:disabled{opacity:.55;cursor:wait}
-small,.hint{color:var(--mute)}
-
-header{padding:26px 16px 70px;text-align:center}
-main{max-width:720px;margin:-44px auto 24px;padding:0 14px;position:relative}
-#steps{display:flex;gap:6px;list-style:none;margin:0 0 14px;padding:12px 16px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(11,31,77,.08)}
+:root{--navy:#0b1f4d;--blue:#1d4ed8;--blue-d:#1e3a8a;--gold:#e0a82e;--ink:#0f172a;--mute:#5b6b86;--line:#dbe3f0;--bg:#f4f6fb;--ok:#0d7a45;--err:#b4232c}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.6 'Public Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.nav{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--navy);color:var(--gold);font:700 22px 'Libre Baskerville',Georgia,serif;display:grid;place-items:center;flex:none}
+.brand b{display:block;font:700 19px/1.1 'Libre Baskerville',Georgia,serif;letter-spacing:.06em;color:var(--navy)}
+.brand small{color:var(--mute);font-size:12px}
+.links{display:flex;gap:24px;align-items:center;font-size:14px;color:var(--mute)}
+.links a{color:var(--blue-d);text-decoration:none;font-weight:600}
+.hero{background:linear-gradient(135deg,#0b1f4d,#1e3a8a);color:#fff;padding:46px 0 96px;border-bottom:4px solid var(--gold)}
+.hero h1{margin:0 0 10px;font:700 34px/1.2 'Libre Baskerville',Georgia,serif}
+.hero p{margin:0;color:#c7d4f2;max-width:620px;font-size:16px}
+main{max-width:820px;margin:-60px auto 44px;padding:0 20px;position:relative}
+h2{margin:0 0 6px;font:700 22px 'Libre Baskerville',Georgia,serif;color:var(--navy)}
+#steps{display:flex;gap:6px;list-style:none;margin:0 0 16px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(11,31,77,.1)}
 #steps li{flex:1;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
 #steps b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#e6ecf7;font-size:13px;flex:none}
 #steps .on{color:var(--ink);font-weight:600}#steps .on b{background:var(--blue);color:#fff}
 #steps .done b{background:var(--ok);color:#fff}
-section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px;margin-bottom:16px;box-shadow:0 6px 24px rgba(11,31,77,.06)}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:30px;margin-bottom:16px;box-shadow:0 4px 18px rgba(11,31,77,.06)}
 label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
-input,select,textarea{width:100%}input[readonly]{background:#eef2f9;color:var(--mute)}
-input[type=radio],input[type=checkbox]{width:auto}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #c3cfe6;border-radius:8px;font:inherit;background:#fff;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.18)}
+input[readonly]{background:#eef2f9;color:var(--mute)}input[type=radio],input[type=checkbox]{width:auto}
+button,a.btn{display:inline-block;font:600 14px 'Public Sans',sans-serif;border:1px solid var(--blue);border-radius:8px;padding:11px 20px;background:var(--blue);color:#fff;cursor:pointer;margin:8px 8px 0 0;text-decoration:none;transition:background .15s}
+button:hover:not(:disabled){background:var(--blue-d)}button.alt,a.btn{background:#fff;color:var(--blue)}
+button.alt:hover:not(:disabled),a.btn:hover{background:#eaf0ff}button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,a.btn:focus-visible{outline:3px solid rgba(29,78,216,.35);outline-offset:2px}
 .row{display:flex;gap:14px;flex-wrap:wrap}.row>*{flex:1 1 220px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:flex;align-items:center;gap:8px;margin:0;font-weight:500;border:1px solid #c3cfe6;border-radius:8px;padding:10px 14px;cursor:pointer;background:#fff}
-.chip:has(input:checked){background:#e8efff;border-color:var(--blue);color:var(--blue-d)}
-.chip:has(input:disabled){opacity:.4;cursor:not-allowed}
-.msg{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;width:min(92vw,520px);background:var(--err);color:#fff;border-radius:10px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
-.msg.ok{background:var(--ok)}
-ul.hint{background:#f3f6fb;border-left:3px solid var(--gold);border-radius:6px;padding:12px 14px 12px 32px;margin:10px 0 4px}
-.pics{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
-.pics figure{margin:0;text-align:center;font-size:13px;color:var(--mute)}
+.chip:has(input:checked){background:#e8efff;border-color:var(--blue);color:var(--blue-d)}.chip:has(input:disabled){opacity:.4;cursor:not-allowed}
+.msg{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:60;width:min(92vw,520px);background:var(--err);color:#fff;border-radius:10px;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}.msg.ok{background:var(--ok)}
+small,.hint{color:var(--mute)}
+ul.hint{background:#f4f6fb;border-left:3px solid var(--gold);border-radius:6px;padding:12px 14px 12px 32px;margin:10px 0 4px}
+.pics{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}.pics figure{margin:0;text-align:center;font-size:13px;color:var(--mute)}
 .pics img{width:190px;aspect-ratio:3/4;object-fit:cover;border-radius:8px;border:1px solid var(--line);box-shadow:0 4px 14px rgba(11,31,77,.15);display:block;margin-bottom:6px}
-#vid{width:100%;max-width:380px;transform:scaleX(-1);background:#000;border-radius:10px;margin-top:10px}
+.camwrap{max-width:420px;margin-top:14px;border-radius:12px;overflow:hidden;background:#000}
+#vid{width:100%;display:block}#vid.mirror{transform:scaleX(-1)}
+details.uni{margin-top:22px;border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#f9fbff}
+details.uni summary{cursor:pointer;font-weight:600;color:var(--navy)}details.uni ol{padding-left:20px;margin:10px 0}
+details.uni textarea{font-size:13px;color:var(--mute);resize:vertical}
 #pvc{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0}#pvc canvas{width:100%;height:auto;display:block}
-#s4 h2::before{content:'✓';display:inline-grid;place-items:center;width:30px;height:30px;margin-right:10px;border-radius:50%;background:var(--ok);color:#fff;font:700 16px sans-serif;vertical-align:2px}
-footer{text-align:center;padding:10px 20px 28px;color:var(--mute);font-size:13px}
+#s4 h2::before{content:'\2713';display:inline-grid;place-items:center;width:30px;height:30px;margin-right:10px;border-radius:50%;background:var(--ok);color:#fff;font:700 16px sans-serif;vertical-align:2px}
+.foot{background:#0a1535;color:#aab8d8;padding:38px 0 18px;font-size:14px}
+.foot .cols{display:grid;grid-template-columns:2fr 1fr 1fr;gap:30px}.foot h4{color:#fff;margin:0 0 8px;font-size:15px}.foot p,.foot ul{margin:0;padding:0;list-style:none}.foot li{margin-bottom:4px}
+.foot .copy{border-top:1px solid #1d2c5a;margin-top:24px;padding-top:14px;font-size:13px}
+@media(max-width:640px){.foot .cols{grid-template-columns:1fr}.links span{display:none}.hero h1{font-size:26px}section{padding:20px}#steps li span{display:none}}
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">D</div><div><h1>DATX</h1><p>Placement Brochure · Data Collection Portal</p></div></div></header>
+<nav class="nav"><div class="wrap"><div class="brand"><div class="logo">D</div><div><b>DATX</b><small>UB2B Software</small></div></div><div class="links"><span>Placement Brochure Portal</span><a href="#help">Help</a></div></div></nav>
+<header class="hero"><div class="wrap"><h1>Placement Brochure Data Collection</h1><p>Verify your email, add your photo and details once, then check and download your brochure card as a PDF.</p></div></header>
 <main>
 <ol id="steps"><li class="on"><b>1</b><span>Verify email</span></li><li><b>2</b><span>Photo</span></li><li><b>3</b><span>Details</span></li><li><b>4</b><span>Download</span></li></ol>
 <div id="msg" class="msg" hidden></div>
@@ -131,7 +146,7 @@ footer{text-align:center;padding:10px 20px 28px;color:var(--mute);font-size:13px
   <h2>Verify your email</h2>
   <ul class="hint">
     <li>Enter your email to receive a one-time password (OTP).</li>
-    <li>Upload a photo in college uniform (black blazer), or let AI dress your photo in the uniform.</li>
+    <li>Upload a photo in college uniform (black blazer), or click one with your front or back camera.</li>
     <li>Only one response per email. You can come back and edit it any time with the same email.</li>
   </ul>
   <label for="em">Email address</label>
@@ -146,36 +161,26 @@ footer{text-align:center;padding:10px 20px 28px;color:var(--mute);font-size:13px
 
 <section id="s2" hidden>
   <h2>Your photo</h2>
-  <p class="hint">Plain background, face clearly visible, black blazer, white shirt, tie.</p>
+  <p class="hint">Front-facing, plain light background, face clearly visible, in college uniform (black blazer, white shirt, tie).</p>
   <input id="file" type="file" accept="image/*" hidden>
   <button id="bFile">Upload from files</button>
-  <button id="bCam" class="alt">Open camera</button>
+  <button id="bCam" class="alt">Click a photo</button>
   <div id="camBox" hidden>
-    <video id="vid" autoplay playsinline muted></video><br>
-    <button id="bSnap">Capture</button><button id="bStop" class="alt">Cancel</button>
+    <div class="camwrap"><video id="vid" autoplay playsinline muted></video></div>
+    <button id="bSnap">Capture</button><button id="bFlip" class="alt">Switch front / back camera</button><button id="bStop" class="alt">Cancel</button>
   </div>
+  <div id="curBox" hidden><div class="pics"><figure><img id="curImg" alt="Current photo"><figcaption>Current photo</figcaption></figure></div></div>
   <div id="pr" hidden>
-    <div class="pics">
-      <figure><img id="pOrig" alt="Original"><figcaption>Original</figcaption></figure>
-      <figure id="fAi" hidden><img id="pAi" alt="AI uniform photo"><figcaption>AI · black blazer</figcaption></figure>
-    </div>
-    <p id="aiNote" class="hint" hidden>The AI photo must look exactly like you. If it does not, regenerate or use your original.</p>
-    <label for="model">AI model</label>
-    <select id="model">
-      <option value="auto">Auto (best realistic first)</option>
-      <option>google/gemini-3-pro-image</option>
-      <option>google/gemini-2.5-flash-image</option>
-      <option>openai/gpt-image-2.6-sunburst</option>
-      <option>openai/gpt-image-2.6-flare</option>
-      <option>openai/gpt-image-2.5-sunburst</option>
-      <option>openai/gpt-image-2.5-flare</option>
-      <option>openai/gpt-image-2</option>
-    </select>
-    <button id="bAi">Fix uniform with AI</button>
-    <button id="bUseAi" hidden>Use the AI photo</button>
-    <button id="bUseOrig" class="alt">Use original photo</button>
+    <div class="pics"><figure><img id="pOrig" alt="Your photo"><figcaption>Your photo</figcaption></figure></div>
+    <button id="bUseOrig">Use this photo</button><button id="bDlPhoto" class="alt">Download photo</button>
   </div>
   <button id="bKeep" class="alt" hidden>Keep my current photo</button>
+  <details class="uni"><summary>Not in uniform? Get the black-blazer look with ChatGPT</summary>
+    <ol><li>Tap <b>Copy prompt</b>.</li><li>Open ChatGPT and attach your photo.</li><li>Paste the prompt and send it.</li><li>Download the image ChatGPT creates.</li><li>Come back here and upload it with <b>Upload from files</b>.</li></ol>
+    <textarea id="promptTxt" rows="5" readonly></textarea>
+    <button id="bCopy" class="alt">Copy prompt</button><a class="btn" href="https://chatgpt.com" target="_blank" rel="noopener">Open ChatGPT</a>
+    <p class="hint">Check that the result looks exactly like you before you upload it.</p>
+  </details>
 </section>
 
 <section id="s3" hidden>
@@ -213,16 +218,19 @@ footer{text-align:center;padding:10px 20px 28px;color:var(--mute);font-size:13px
   <button id="bPdf">Download PDF</button><button id="bEdit" class="alt">Edit my response</button>
 </section>
 </main>
-<footer>DATX · Data collection by UB2B Software</footer>
+<footer class="foot" id="help"><div class="wrap"><div class="cols">
+<div><h4>DATX</h4><p>Placement brochure data collection portal by UB2B Software.</p></div>
+<div><h4>How it works</h4><ul><li>1. Verify email with OTP</li><li>2. Add photo and details</li><li>3. Verify and download PDF</li></ul></div>
+<div><h4>Need help?</h4><ul><li>OTP missing? Check spam.</li><li>Photo must be front-facing.</li><li>Edit any time with the same email.</li></ul></div></div>
+<div class="copy">&copy; DATX · UB2B Software. All rights reserved.</div></div></footer>
 
 <script>
 const $ = id => document.getElementById(id);
 const PROMPT = "Edit this exact photograph into a formal passport-style portrait of the same person. Preserve the face, facial features, skin tone, hairstyle, facial hair, expression and head proportions EXACTLY; do not beautify, slim, smooth, age or alter the person in any way. Dress the person in a black formal blazer with notch lapels, a plain white collared dress shirt and a navy-blue necktie with thin gold diagonal stripes. Front-facing, head and shoulders, looking straight at the camera, shoulders square, plain light grey-white studio background, soft even lighting. Photorealistic, natural skin texture with visible pores, real camera look, no AI artifacts, no retouching, no extra people, no text, no watermark. 3:4 portrait.";
-const AUTO = ['google/gemini-3-pro-image', 'google/gemini-2.5-flash-image', 'openai/gpt-image-2.6-sunburst'];
 let tok = '', email = '', rec = null, photo = '', changed = false, orig = '', ai = '', stream;
 
 function msg(t, ok) { const m = $('msg'); m.textContent = t; m.className = 'msg' + (ok ? ' ok' : ''); m.hidden = false; scrollTo(0, 0); clearTimeout(msg.t); msg.t = setTimeout(() => m.hidden = true, 6000); }
-function go(n) { document.querySelectorAll('#steps li').forEach((li, i) => li.className = i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''); [1, 2, 3, 4].forEach(i => $('s' + i).hidden = i !== n); scrollTo(0, 0); }
+function go(n) { stopCam(); document.querySelectorAll('#steps li').forEach((li, i) => li.className = i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''); [1, 2, 3, 4].forEach(i => $('s' + i).hidden = i !== n); scrollTo(0, 0); }
 function run(btn, fn) { return async () => { btn.disabled = true; try { await fn(); } catch (e) { msg(e.message || String(e)); } finally { btn.disabled = false; } }; }
 const val = g => (document.querySelector(`[name=${g}]:checked`) || {}).value || '';
 
@@ -251,7 +259,7 @@ $('bVerify').onclick = run($('bVerify'), async () => {
   if (r.record) { rec = r.record; photo = rec.photo; changed = false; fill(rec); await preview(); go(4); } else go(2);
 });
 
-// ---- Step 2: photo ----
+// ---- Step 2: photo (upload / camera / ChatGPT prompt) ----
 async function norm(src) {
   const im = await loadImg(src), c = document.createElement('canvas'); c.width = 750; c.height = 1000;
   const x = c.getContext('2d'), r = Math.max(750 / im.width, 1000 / im.height), sw = 750 / r, sh = 1000 / r;
@@ -259,39 +267,35 @@ async function norm(src) {
   x.drawImage(im, (im.width - sw) / 2, (im.height - sh) * .3, sw, sh, 0, 0, 750, 1000);
   return c.toDataURL('image/jpeg', .92);
 }
-async function setOrig(src) {
-  orig = await norm(src); ai = ''; $('pOrig').src = orig; $('fAi').hidden = $('bUseAi').hidden = $('aiNote').hidden = true; $('pr').hidden = false;
-}
+async function setOrig(src) { orig = await norm(src); $('pOrig').src = orig; $('curBox').hidden = true; $('pr').hidden = false; }
 $('bFile').onclick = () => $('file').click();
-$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f); try { await setOrig(u); } catch (x) { msg('Could not read that image.'); } };
-$('bCam').onclick = run($('bCam'), async () => {
-  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } } });
-  $('vid').srcObject = stream; $('camBox').hidden = false;
-});
-function stopCam() { if (stream) stream.getTracks().forEach(t => t.stop()); $('camBox').hidden = true; }
+$('file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await setOrig(URL.createObjectURL(f)); } catch (x) { msg('Could not read that image. Use a JPG or PNG.'); } };
+let facing = 'user';
+function stopStream() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+function stopCam() { stopStream(); $('camBox').hidden = true; }
+async function startCam() {
+  if (!navigator.mediaDevices) throw new Error('Camera is not available in this browser. Use Upload from files.');
+  stopStream();
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 1280 } } });
+  $('vid').srcObject = stream; $('vid').classList.toggle('mirror', facing === 'user'); $('camBox').hidden = false;
+}
+$('bCam').onclick = run($('bCam'), startCam);
+$('bFlip').onclick = run($('bFlip'), async () => { facing = facing === 'user' ? 'environment' : 'user'; await startCam(); });
 $('bStop').onclick = stopCam;
 $('bSnap').onclick = async () => {
-  const v = $('vid'), c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  const v = $('vid'); if (!v.videoWidth) return msg('Camera is not ready yet.');
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
   c.getContext('2d').drawImage(v, 0, 0); stopCam(); await setOrig(c.toDataURL('image/jpeg', .95));
 };
-$('bAi').onclick = run($('bAi'), async () => {
-  const sel = $('model').value, list = sel === 'auto' ? AUTO : [sel]; let last;
-  for (const m of list) {
-    try {
-      $('bAi').textContent = 'Generating with ' + m.split('/')[1] + '…';
-      const img = await puter.ai.txt2img(PROMPT, { model: m, input_image: orig.split(',')[1], input_image_mime_type: 'image/jpeg' });
-      ai = await norm(img.src); $('pAi').src = ai; $('fAi').hidden = $('bUseAi').hidden = $('aiNote').hidden = false;
-      $('bAi').textContent = 'Regenerate with AI'; return;
-    } catch (e) { last = e; console.warn(m, e); }
-  }
-  $('bAi').textContent = 'Fix uniform with AI';
-  throw new Error('AI is unavailable right now. Sign in to Puter if asked, or use your original photo.');
-});
-const useP = p => () => { photo = p; changed = true; $('bKeep').hidden = true; go(3); };
-$('bUseAi').onclick = () => useP(ai)();
-$('bUseOrig').onclick = () => useP(orig)();
+$('bUseOrig').onclick = () => { if (!orig) return msg('Add a photo first.'); photo = orig; changed = true; $('bKeep').hidden = true; go(3); };
+$('bDlPhoto').onclick = () => dl(orig, 'DATX_photo.jpg');
 $('bKeep').onclick = () => go(3);
-$('bBack').onclick = () => { if (photo && !changed) { $('pOrig').src = photo; $('pr').hidden = false; $('bKeep').hidden = false; } go(2); };
+$('bBack').onclick = () => { if (photo && !changed) { $('curImg').src = photo; $('curBox').hidden = false; $('pr').hidden = true; $('bKeep').hidden = false; } go(2); };
+$('promptTxt').value = PROMPT;
+$('bCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(PROMPT); } catch (e) { $('promptTxt').select(); document.execCommand('copy'); }
+  msg('Prompt copied. Paste it in ChatGPT with your photo.', true);
+};
 
 // ---- Step 3: form ----
 function fill(r) {
