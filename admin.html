@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DATX · Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+// DATX by UB2B Software — shared helpers (used by index.html and admin.html)
+const API = 'https://script.google.com/macros/s/AKfycbyv-2eYy2HRaf3OnNVdIBOXvtDwgq2wDJHnocdJablXCpPWwJQ-8-f1CI8E7v3oegHx-w/exec';   // <-- the only place to paste the URL
+const MAJORS = ['I.T.', 'Finance', 'Marketing', 'H.R.'];
+
+async function api(action, data = {}) {
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ action, ...data }) }); // text/plain => no CORS preflight
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error);
+  return j.data;
+}
+const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function dl(href, name) { const a = document.createElement('a'); a.href = href; a.download = name; a.click(); }
+async function toStudent(r, photo) {
+  return { name: r.name, qual: r.qual, company: r.company, exp: r.exp, email: r.email, phone: r.phone, img: photo ? await loadImg(photo) : null };
+}
+
+// ---- Brochure page: A4 landscape, up to 4 students, same zig-zag as the sample (row 1 photo right, row 2 left...) ----
+const W = 1600, H = 1131, HEAD = 140, ROW = 242, SERIF = "'Times New Roman',Times,Georgia,serif";
+function fit(c, t, x, y, maxW, size) {
+  let s = size; do { c.font = `bold ${s}px ${SERIF}`; s--; } while (c.measureText(t).width > maxW && s > 14);
+  c.fillText(t, x, y);
+}
+async function renderCard(major, students, { scale = 2.5 } = {}) {
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
+  const c = cv.getContext('2d'); c.scale(scale, scale);
+  let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5a9be0'); g.addColorStop(1, '#2d6cbb');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#2a1b6b'); g.addColorStop(.5, '#5b3fb5'); g.addColorStop(1, '#2a1b6b');
+  c.fillStyle = g; c.fillRect(0, 0, W, HEAD - 18);
+  c.textBaseline = 'middle'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 9;
+  c.strokeStyle = '#c0261b'; c.fillStyle = '#ffd530'; c.font = `bold 74px ${SERIF}`;
+  const t = major.toUpperCase() + ' SPECIALIZATION';
+  c.strokeText(t, W / 2, 61); c.fillText(t, W / 2, 61);
+  c.textAlign = 'left';
+  students.slice(0, 4).forEach((s, i) => {
+    const y = HEAD + i * ROW, pw = 162, ph = 216, photoLeft = i % 2 === 1;
+    const px = photoLeft ? 40 : W - 40 - pw;
+    const bx = photoLeft ? px + pw + 20 : 40, bw = W - 80 - pw - 20, tbw = 800;
+    g = c.createLinearGradient(0, y, 0, y + ph); g.addColorStop(0, '#2a56cf'); g.addColorStop(1, '#0d2690');
+    c.fillStyle = g; c.beginPath(); c.roundRect(bx, y + 8, bw, ph, 10); c.fill();
+    c.strokeStyle = '#a9c8f5'; c.lineWidth = 3; c.stroke();
+    c.fillStyle = '#fff'; c.fillRect(px - 6, y + 2, pw + 12, ph + 12);
+    if (s.img) {
+      const im = s.img, r = Math.max(pw / im.width, ph / im.height), sw = pw / r, sh = ph / r;
+      c.drawImage(im, (im.width - sw) / 2, (im.height - sh) * .3, sw, sh, px, y + 8, pw, ph);
+    }
+    const tx = photoLeft ? bx + 30 : bx + bw - 30 - tbw;   // text hugs the photo side
+    c.fillStyle = '#fff';
+    [['Name', s.name], ['Previous Qualification', s.qual], ['Summer Internship', s.company],
+     ['Experience', s.exp], ['Email', s.email], ['Phone', '+91 ' + s.phone]].forEach(([k, v], j) => {
+      const ty = y + 36 + j * 34;
+      c.font = `bold 27px ${SERIF}`; c.fillText(k, tx, ty);
+      fit(c, ': ' + v, tx + 300, ty, tbw - 300, 28);
+    });
+  });
+  return cv;
+}
+function makePdf(cvs, name) {
+  const { jsPDF } = window.jspdf, d = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  cvs.forEach((cv, i) => { if (i) d.addPage('a4', 'landscape'); d.addImage(cv.toDataURL('image/jpeg', .97), 'JPEG', 0, 0, 297, 210); });
+  d.save(name + '.pdf');
+}
+
+</script>
+<style>
+:root{--navy:#0b1f4d;--blue:#1d4ed8;--blue-d:#1e3a8a;--gold:#e0a82e;--ink:#0f172a;--mute:#5b6b86;--line:#dbe3f0;--bg:#f3f6fb;--ok:#0d7a45;--err:#b4232c}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 'Public Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:linear-gradient(135deg,#0b1f4d,#1e3a8a);color:#fff;border-bottom:4px solid var(--gold)}
+.brand{display:inline-flex;align-items:center;gap:12px;text-align:left}
+.logo{width:44px;height:44px;border-radius:10px;background:var(--gold);color:var(--navy);font:700 24px 'Libre Baskerville',Georgia,serif;display:grid;place-items:center;flex:none}
+.brand h1{margin:0;font:700 26px/1.1 'Libre Baskerville',Georgia,serif;letter-spacing:.06em}
+.brand p{margin:2px 0 0;color:#c7d4f2;font-size:13px}
+h2{margin:0 0 6px;font:700 21px 'Libre Baskerville',Georgia,serif;color:var(--navy)}
+input,select,textarea{padding:10px 12px;border:1px solid #c3cfe6;border-radius:8px;font:inherit;background:#fff;color:var(--ink);max-width:100%;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.18)}
+button:focus-visible{outline:3px solid rgba(29,78,216,.35);outline-offset:2px}
+button{font:600 14px 'Public Sans',sans-serif;border:1px solid var(--blue);border-radius:8px;padding:10px 18px;background:var(--blue);color:#fff;cursor:pointer;margin:6px 8px 0 0;transition:background .15s}
+button:hover:not(:disabled){background:var(--blue-d)}
+button.alt{background:#fff;color:var(--blue)}button.alt:hover:not(:disabled){background:#eaf0ff}
+button:disabled{opacity:.55;cursor:wait}
+small,.hint{color:var(--mute)}
+
+header{padding:14px 22px;display:flex;align-items:center;justify-content:space-between}
+main{max-width:1160px;margin:20px auto;padding:0 14px}
+.box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 4px 18px rgba(11,31,77,.05)}
+#lg{max-width:380px;margin:70px auto;padding:26px}
+#lg input{width:100%;margin:10px 0}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:18px}
+#stats div{background:#fff;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;padding:12px 16px;color:var(--mute);font-size:13px}
+#stats div:first-child{border-left-color:var(--blue)}
+#stats b{display:block;font-size:28px;line-height:1.2;color:var(--navy)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.tabs button{background:none;color:var(--mute);border:0;border-bottom:3px solid transparent;border-radius:0;margin:0;padding:10px 16px}
+.tabs button:hover:not(:disabled){background:none;color:var(--blue)}
+.tabs button.on{color:var(--blue);border-bottom-color:var(--blue);background:none}
+.tabs+br{display:none}
+textarea{width:100%}
+.wrap{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:860px}
+th{background:#f3f6fb;color:var(--mute);font-weight:600;font-size:13px;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid #edf1f8;vertical-align:middle}
+tbody tr:hover{background:#f8faff}tbody tr:last-child td{border-bottom:0}
+.th{width:46px;height:61px;object-fit:cover;background:#dfe7f7;border-radius:6px;display:block}
+button[data-del]{color:var(--err);border-color:#e6b4b8}button[data-del]:hover:not(:disabled){background:#fdeced}
+.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.cg .box{margin:0;line-height:1.9}
+#modal{position:fixed;inset:0;background:rgba(8,16,40,.88);overflow:auto;padding:20px;z-index:20}
+#modal canvas{width:100%;max-width:1400px;display:block;margin:0 auto 16px;border-radius:8px}
+#bClose{position:sticky;top:0;float:right}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">D</div><div><h1>DATX Admin</h1><p>Placement brochure · UB2B Software</p></div></div></header>
+<main>
+<div id="lg" class="box" style="max-width:360px;margin:60px auto">
+  <h2>Admin sign in</h2><p class="hint" style="margin:0">Enter the admin password to continue.</p>
+  <input id="pw" type="password" autocomplete="current-password" style="width:100%;margin:8px 0">
+  <button id="bLogin">Sign in</button> <span id="lerr" style="color:#a00"></span>
+</div>
+
+<div id="app" hidden>
+  <div id="stats"></div><br>
+  <div class="tabs"><button class="on" data-t="t1">Students</button><button data-t="t2">HD brochure cards</button><button data-t="t3">Message</button><button data-t="t4">Charts</button></div><br>
+
+  <div id="t1" class="box">
+    <input id="q" placeholder="Search…"> <select id="fm"><option value="">All majors</option></select>
+    <button id="bCsv" class="alt">Export CSV</button><button id="bAllPh" class="alt">All photos (ZIP)</button><button id="bRef" class="alt">Refresh</button>
+    <div class="wrap"><table><thead><tr><th><input type="checkbox" id="all"></th><th>Photo</th><th>Name / email</th><th>Phone</th><th>Major / minor</th><th>Internship</th><th>Experience</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+  </div>
+
+  <div id="t2" class="box" hidden>
+    <p>Each card is landscape with 4 students (A4 landscape, print-ready HD). Students are sorted A–Z within their major.</p>
+    <div id="cards" class="cg"></div>
+  </div>
+
+  <div id="t4" class="box" hidden>
+    <p>Pie charts of the major and minor specialization chosen by students. Downloads are HD PNG images.</p>
+    <div class="cg" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+      <div><canvas id="pc1" style="width:100%;border:1px solid var(--line);border-radius:10px"></canvas><button id="bPie1">Download major chart (PNG)</button></div>
+      <div><canvas id="pc2" style="width:100%;border:1px solid var(--line);border-radius:10px"></canvas><button id="bPie2">Download minor chart (PNG)</button></div>
+    </div>
+    <button id="bPieBoth" class="alt">Download both (ZIP)</button>
+  </div>
+
+  <div id="t3" class="box" hidden>
+    <select id="aud"></select> <small id="audN"></small><br>
+    <input id="sub" placeholder="Subject" style="width:100%;margin:8px 0">
+    <textarea id="body" rows="6" placeholder="Message"></textarea>
+    <button id="bSend">Send email</button>
+  </div>
+</div>
+</main>
+<div id="modal" hidden><button id="bClose">Close</button><div id="mc"></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let PW = '', D = [], photos = {}, sel = new Set();
+const byName = (a, b) => a.name.localeCompare(b.name);
+const ofMajor = m => D.filter(r => r.major === m).sort(byName);
+
+$('fm').innerHTML += MAJORS.map(m => `<option>${m}</option>`).join('');
+$('aud').innerHTML = '<option value="all">All students</option>' + MAJORS.map(m => `<option value="${m}">Major: ${m}</option>`).join('') + '<option value="sel">Selected in table</option>';
+
+async function load() { D = await api('adminList', { password: PW }); draw(); }
+$('bLogin').onclick = async () => {
+  try { PW = $('pw').value; await load(); $('lg').hidden = true; $('app').hidden = false; } catch (e) { $('lerr').textContent = e.message; }
+};
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('bLogin').click(); };
+$('bRef').onclick = load;
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['t1', 't2', 't3', 't4'].forEach(t => $(t).hidden = t !== b.dataset.t);
+});
+
+function filtered() {
+  const q = $('q').value.toLowerCase(), m = $('fm').value;
+  return D.filter(r => (!m || r.major === m) && (!q || Object.values(r).join(' ').toLowerCase().includes(q))).sort(byName);
+}
+function draw() {
+  $('stats').innerHTML = `<div><b>${D.length}</b>Responses</div>` + MAJORS.map(m => `<div><b>${ofMajor(m).length}</b>${m}</div>`).join('');
+  const L = filtered();
+  $('tb').innerHTML = L.map(r => `<tr><td><input type="checkbox" data-e="${esc(r.email)}" ${sel.has(r.email) ? 'checked' : ''}></td>
+    <td><img class="th" data-p="${r.photoId}" alt=""></td><td><b>${esc(r.name)}</b><br><small>${esc(r.email)}</small></td><td>${esc(r.phone)}</td>
+    <td>${esc(r.major)} / ${esc(r.minor)}</td><td>${esc(r.company)}</td><td>${esc(r.exp)}</td>
+    <td><button class="alt" data-ph="${r.photoId}" data-n="${esc(r.name)}">Photo</button><button class="alt" data-del="${esc(r.email)}">Delete</button></td></tr>`).join('');
+  $('cards').innerHTML = MAJORS.map(m => {
+    const n = ofMajor(m).length;
+    return `<div class="box" style="margin:0"><b>${m}</b><br>${n} students · ${Math.ceil(n / 4)} cards<br>${n ? ['prev|Preview', 'zip|PNG (ZIP)', 'pdf|PDF'].map(a => { const [k, t] = a.split('|'); return `<button class="alt" data-c="${k}" data-m="${m}">${t}</button>`; }).join('') : ''}</div>`;
+  }).join('');
+  loadPhotos(L); drawCharts();
+}
+$('q').oninput = $('fm').onchange = draw;
+$('all').onchange = e => { filtered().forEach(r => e.target.checked ? sel.add(r.email) : sel.delete(r.email)); draw(); };
+
+function paint() { document.querySelectorAll('img[data-p]').forEach(i => { const p = photos[i.dataset.p]; if (p && i.src !== p) i.src = p; }); }
+async function loadPhotos(rs) {
+  const need = [...new Set(rs.map(r => r.photoId).filter(i => i && !photos[i]))];
+  for (let i = 0; i < need.length; i += 5) { Object.assign(photos, await api('adminPhotos', { password: PW, ids: need.slice(i, i + 5) })); paint(); }
+}
+const fname = n => n.replace(/[^A-Z0-9]+/gi, '_');
+
+document.addEventListener('click', async e => {
+  const t = e.target, b = t.closest('button'); if (!b) return;
+  if (t.dataset.e !== undefined) return;
+  try {
+    if (b.dataset.ph) { await loadPhotos([{ photoId: b.dataset.ph }]); dl(photos[b.dataset.ph], fname(b.dataset.n) + '.jpg'); }
+    else if (b.dataset.del) { if (confirm('Delete this response? The student can submit again.')) { await api('adminDelete', { password: PW, email: b.dataset.del }); await load(); } }
+    else if (b.dataset.c) await cardAction(b);
+  } catch (x) { alert(x.message); }
+});
+document.addEventListener('change', e => { if (e.target.dataset.e) e.target.checked ? sel.add(e.target.dataset.e) : sel.delete(e.target.dataset.e); });
+
+async function pages(m) {
+  const L = ofMajor(m); await loadPhotos(L); const out = [];
+  for (let i = 0; i < L.length; i += 4) {
+    const ch = await Promise.all(L.slice(i, i + 4).map(r => toStudent(r, photos[r.photoId])));
+    out.push(await renderCard(m, ch, { scale: 2.5 }));
+  }
+  return out;
+}
+async function cardAction(b) {
+  const old = b.textContent, m = b.dataset.m, k = b.dataset.c; b.disabled = true; b.textContent = 'Working…';
+  try {
+    const cvs = await pages(m), base = 'DATX_' + fname(m);
+    if (k === 'prev') { $('mc').replaceChildren(...cvs); $('modal').hidden = false; }
+    else if (k === 'pdf') makePdf(cvs, base + '_Cards');
+    else {
+      const z = new JSZip();
+      for (let i = 0; i < cvs.length; i++) z.file(`${base}_Card_${i + 1}.png`, await new Promise(r => cvs[i].toBlob(r, 'image/png')));
+      dl(URL.createObjectURL(await z.generateAsync({ type: 'blob' })), base + '_Cards.zip');
+    }
+  } finally { b.disabled = false; b.textContent = old; }
+}
+// ---- pie charts: major & minor ----
+const PC = { 'I.T.': '#1d4ed8', 'Finance': '#e0a82e', 'Marketing': '#0d9488', 'H.R.': '#c2410c' };
+function pie(cv, title, key, s = 1) {
+  const W = 1200, H = 760; cv.width = W * s; cv.height = H * s;
+  const c = cv.getContext('2d'); c.scale(s, s);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#0b1f4d'; c.font = "bold 40px 'Times New Roman',serif"; c.fillText(title, W / 2, 54);
+  const n = MAJORS.map(m => D.filter(r => r[key] === m).length), tot = n.reduce((a, b) => a + b, 0);
+  if (!tot) { c.font = '28px sans-serif'; c.fillStyle = '#5b6b86'; c.fillText('No responses yet', W / 2, H / 2); return; }
+  const cx = 370, cy = 420, R = 270; let a = -Math.PI / 2;
+  n.forEach((v, i) => {
+    if (!v) return; const sl = v / tot * 2 * Math.PI;
+    c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, R, a, a + sl); c.closePath();
+    c.fillStyle = PC[MAJORS[i]]; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 4; c.stroke();
+    if (v / tot > .04) { const m = a + sl / 2; c.fillStyle = '#fff'; c.font = 'bold 30px sans-serif'; c.fillText(Math.round(v / tot * 100) + '%', cx + Math.cos(m) * R * .65, cy + Math.sin(m) * R * .65); }
+    a += sl;
+  });
+  c.textAlign = 'left';
+  MAJORS.forEach((m, i) => {
+    const y = 290 + i * 80;
+    c.fillStyle = PC[m]; c.beginPath(); c.roundRect(720, y - 18, 36, 36, 6); c.fill();
+    c.fillStyle = '#14213d'; c.font = 'bold 32px sans-serif'; c.fillText(m, 775, y);
+    c.fillStyle = '#5b6b86'; c.font = '28px sans-serif'; c.fillText(`${n[i]} student${n[i] === 1 ? '' : 's'} (${Math.round(n[i] / tot * 100)}%)`, 775, y + 34);
+  });
+  c.fillStyle = '#5b6b86'; c.font = '24px sans-serif'; c.fillText('Total responses: ' + tot, 720, 650);
+}
+const PIES = [['major', 'Major specialization chosen', 'DATX_Major_Pie.png'], ['minor', 'Minor specialization chosen', 'DATX_Minor_Pie.png']];
+function drawCharts() { pie($('pc1'), PIES[0][1], 'major'); pie($('pc2'), PIES[1][1], 'minor'); }
+function pieUrl(p) { const cv = document.createElement('canvas'); pie(cv, p[1], p[0], 3); return cv.toDataURL('image/png'); }
+$('bPie1').onclick = () => dl(pieUrl(PIES[0]), PIES[0][2]);
+$('bPie2').onclick = () => dl(pieUrl(PIES[1]), PIES[1][2]);
+$('bPieBoth').onclick = async () => {
+  const z = new JSZip(); PIES.forEach(p => z.file(p[2], pieUrl(p).split(',')[1], { base64: true }));
+  dl(URL.createObjectURL(await z.generateAsync({ type: 'blob' })), 'DATX_Pie_Charts.zip');
+};
+$('bClose').onclick = () => $('modal').hidden = true;
+
+$('bAllPh').onclick = async () => {
+  const z = new JSZip(); await loadPhotos(D);
+  D.forEach(r => photos[r.photoId] && z.file(fname(r.major) + '/' + fname(r.name) + '.jpg', photos[r.photoId].split(',')[1], { base64: true }));
+  dl(URL.createObjectURL(await z.generateAsync({ type: 'blob' })), 'DATX_Photos.zip');
+};
+$('bCsv').onclick = () => {
+  const cols = ['name', 'email', 'phone', 'dob', 'gender', 'qual', 'major', 'minor', 'exp', 'company', 'address'];
+  const csv = [cols.join(','), ...D.map(r => cols.map(c => '"' + String(r[c]).replace(/"/g, '""') + '"').join(','))].join('\n');
+  dl(URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), 'DATX_students.csv');
+};
+
+function audience() { const a = $('aud').value; return (a === 'all' ? D : a === 'sel' ? D.filter(r => sel.has(r.email)) : ofMajor(a)).map(r => r.email); }
+$('aud').onchange = draw; setInterval(() => $('audN').textContent = audience().length + ' recipients', 500);
+$('bSend').onclick = async () => {
+  const emails = audience(); if (!emails.length) return alert('No recipients.');
+  if (!$('body').value.trim()) return alert('Write a message.');
+  if (!confirm(`Send to ${emails.length} student(s)?`)) return;
+  $('bSend').disabled = true;
+  try { const r = await api('adminMessage', { password: PW, emails, subject: $('sub').value, body: $('body').value }); alert(`Sent ${r.sent}, failed ${r.failed}`); }
+  catch (x) { alert(x.message); } finally { $('bSend').disabled = false; }
+};
+</script>
+</body>
+</html>
