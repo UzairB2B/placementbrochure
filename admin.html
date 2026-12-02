@@ -141,6 +141,10 @@ tbody tr:hover{background:#f8faff}tbody tr:last-child td{border-bottom:0}.empty{
 @media(max-width:900px){#side{position:fixed;left:-260px;z-index:40;transition:left .2s}#app.open #side{left:0}#bMenu{display:inline-block;margin:0}
 #lg:not([hidden]){grid-template-columns:1fr}.lg-side{display:none}.content main{padding:16px}.top{padding:12px 16px}}
 .pgbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;color:#64748b;font-size:13px}.pgbar button{padding:5px 11px;font-size:12px}
+.colrow{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+#colTxt::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:#94a3b8}
+#colBox.open #colTxt::before{background:#16a34a}#colBox.closed #colTxt::before{background:#dc2626}
+#bToggle.stop{background:#b4232c;border-color:#b4232c}
 </style>
 </head>
 <body>
@@ -168,7 +172,8 @@ tbody tr:hover{background:#f8faff}tbody tr:last-child td{border-bottom:0}.empty{
       <div><h1 id="ptitle">Dashboard</h1><span class="crumb">Home / <span id="pcrumb">Dashboard</span></span></div>
       <div class="who"><span>Administrator</span><div class="av">A</div></div></div>
     <main>
-      <div id="t0"><div id="stats"></div>
+      <div id="t0"><div class="box" id="colBox"><div class="colrow"><div><h3 style="margin:0">Data collection</h3><span id="colTxt" class="hint">Checking…</span></div><button id="bToggle" disabled>…</button></div></div>
+      <div id="stats"></div>
         <div class="box"><h3>Latest responses</h3><div class="wrap"><table><thead><tr><th>Student</th><th>Major</th><th>Minor</th><th>Internship</th><th>Updated</th></tr></thead><tbody id="recent"></tbody></table></div></div></div>
 
       <div id="t1" class="box" hidden>
@@ -218,7 +223,18 @@ $('aud').innerHTML = '<option value="all">All students</option>' + MAJORS.map(m 
 
 async function load() { D = await api('adminList', { password: PW }); draw(); }
 $('bLogin').onclick = async () => {
-  try { PW = $('pw').value; await load(); $('lg').hidden = true; $('app').hidden = false; } catch (e) { $('lerr').textContent = e.message; }
+  try { PW = $('pw').value; await load(); $('lg').hidden = true; $('app').hidden = false; api('status').then(s => setOpen(s.open)).catch(() => {}); } catch (e) { $('lerr').textContent = e.message; }
+};
+let OPEN = true;
+function setOpen(o) {
+  OPEN = o; $('colBox').className = 'box ' + (o ? 'open' : 'closed'); $('bToggle').disabled = false;
+  $('colTxt').textContent = o ? 'OPEN: students can submit and edit their responses.' : 'CLOSED: students can no longer submit or edit. Existing students can still view and download their card.';
+  $('bToggle').textContent = o ? 'Switch OFF data collection' : 'Switch ON data collection'; $('bToggle').className = o ? 'stop' : '';
+}
+$('bToggle').onclick = async () => {
+  if (OPEN && !confirm('Switch OFF data collection? Students will no longer be able to submit or edit.')) return;
+  $('bToggle').disabled = true;
+  try { setOpen((await api('adminSetOpen', { password: PW, open: !OPEN })).open); } catch (e) { alert(e.message); setOpen(OPEN); }
 };
 $('pw').onkeydown = e => { if (e.key === 'Enter') $('bLogin').click(); };
 $('bRef').onclick = load;
