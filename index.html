@@ -29,11 +29,11 @@ const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onlo
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function dl(href, name) { const a = document.createElement('a'); a.href = href; a.download = name; a.click(); }
 async function toStudent(r, photo) {
-  return { name: r.name, qual: r.qual, company: r.company, exp: r.exp, email: r.email, phone: r.phone, img: photo ? await loadImg(photo) : null };
+  return { name: r.name, qual: r.qual, company: r.company, exp: r.exp, email: r.email, phone: r.phone, major: r.major, minor: r.minor, img: photo ? await loadImg(photo) : null };
 }
 
-// ---- Brochure page: A4 landscape, up to 4 students, same zig-zag as the sample (row 1 photo right, row 2 left...) ----
-const W = 1600, H = 1131, HEAD = 140, ROW = 242, SERIF = "'Times New Roman',Times,Georgia,serif";
+// ---- Brochure page: A4 landscape, up to 3 students, same zig-zag as the sample (row 1 photo right, row 2 left...) ----
+const W = 1600, H = 1131, HEAD = 140, ROW = 330, SERIF = "'Times New Roman',Times,Georgia,serif";
 function fit(c, t, x, y, maxW, size) {
   let s = size; do { c.font = `bold ${s}px ${SERIF}`; s--; } while (c.measureText(t).width > maxW && s > 14);
   c.fillText(t, x, y);
@@ -51,8 +51,8 @@ async function renderCard(major, students, { scale = 2.5 } = {}) {
   const t = major.toUpperCase() + ' SPECIALIZATION';
   c.strokeText(t, W / 2, 61); c.fillText(t, W / 2, 61);
   c.textAlign = 'left';
-  students.slice(0, 4).forEach((s, i) => {
-    const y = HEAD + i * ROW, pw = 162, ph = 216, photoLeft = i % 2 === 1;
+  students.slice(0, 3).forEach((s, i) => {
+    const y = HEAD + i * ROW, pw = 207, ph = 276, photoLeft = i % 2 === 1;
     const px = photoLeft ? 40 : W - 40 - pw;
     const bx = photoLeft ? px + pw + 20 : 40, bw = W - 80 - pw - 20, tbw = 800;
     g = c.createLinearGradient(0, y, 0, y + ph); g.addColorStop(0, '#2a56cf'); g.addColorStop(1, '#0d2690');
@@ -66,8 +66,9 @@ async function renderCard(major, students, { scale = 2.5 } = {}) {
     const tx = photoLeft ? bx + 30 : bx + bw - 30 - tbw;   // text hugs the photo side
     c.fillStyle = '#fff';
     [['Name', s.name], ['Previous Qualification', s.qual], ['Summer Internship', s.company],
-     ['Experience', s.exp], ['Email', s.email], ['Phone', '+91 ' + s.phone]].forEach(([k, v], j) => {
-      const ty = y + 40 + j * 31;
+     ['Experience', s.exp], ['Email', s.email], ['Phone', '+91 ' + s.phone],
+     ['Specialization Major', s.major], ['Specialization Minor', s.minor]].forEach(([k, v], j) => {
+      const ty = y + 34 + j * 33;
       c.font = `bold 27px ${SERIF}`; c.fillText(k, tx, ty);
       fit(c, ': ' + v, tx + 300, ty, tbw - 300, 28);
     });
